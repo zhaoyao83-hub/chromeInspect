@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chrome Inspect - 设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-container">
+    <header class="options-header">
+      <h1>⚙️ Chrome Inspect 设置</h1>
+    </header>
+    <main class="options-main">
+      <section class="settings-group">
+        <h2>常规设置</h2>
+        <div class="setting-item">
+          <label class="setting-label">
+            <input type="checkbox" id="autoInspect" />
+            <span>自动检查新页面</span>
+          </label>
+          <p class="setting-desc">打开新页面时自动运行检查</p>
+        </div>
+        <div class="setting-item">
+          <label class="setting-label">高亮颜色</label>
+          <div class="color-picker-wrapper">
+            <input type="color" id="highlightColor" value="#1a73e8" />
+            <span id="colorValue">#1a73e8</span>
+          </div>
+        </div>
+        <div class="setting-item">
+          <label class="setting-label">
+            <input type="checkbox" id="showElementInfo" checked />
+            <span>显示元素详细信息</span>
+          </label>
+          <p class="setting-desc">在检查时显示元素的标签、属性等信息</p>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h2>数据保存</h2>
+        <div class="setting-item">
+          <label class="setting-label">
+            <input type="checkbox" id="saveToFile" />
+            <span>拦截数据自动保存到本地</span>
+          </label>
+          <p class="setting-desc">启用后，所有拦截到的请求数据将自动写入指定目录</p>
+        </div>
+        <div class="setting-item" id="directorySection" style="display:none;">
+          <label class="setting-label">保存目录</label>
+          <div class="directory-picker">
+            <span id="directoryPath" class="directory-path">未选择目录</span>
+            <button id="selectDirBtn" class="btn btn-secondary">选择目录</button>
+          </div>
+          <p class="setting-desc" id="fileNamingHint"></p>
+        </div>
+      </section>
+      <section class="settings-group">
+        <h2>快捷键</h2>
+        <p class="setting-desc">在 Chrome 扩展管理页面 (chrome://extensions/shortcuts) 中配置快捷键</p>
+      </section>
+    </main>
+    <footer class="options-footer">
+      <button id="saveBtn" class="btn btn-primary">保存设置</button>
+      <span id="saveStatus" class="save-status"></span>
+    </footer>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevTools - Chrome Inspect</title>
+  <link rel="stylesheet" href="devtools.css">
+</head>
+<body>
+  <div class="devtools-container">
+    <header class="devtools-header">
+      <h1>Chrome Inspect</h1>
+      <p>页面元素检查面板</p>
+    </header>
+    <main class="devtools-main">
+      <div class="panel-section">
+        <h2>元素选择器</h2>
+        <div class="input-group">
+          <input type="text" id="selectorInput" placeholder="输入 CSS 选择器..." />
+          <button id="selectBtn" class="btn">选择</button>
+        </div>
+      </div>
+      <div class="panel-section">
+        <h2>元素信息</h2>
+        <div id="elementInfo" class="info-display">
+          <p class="placeholder">选择一个元素查看详情...</p>
+        </div>
+      </div>
+      <div class="panel-section">
+        <h2>页面统计</h2>
+        <div id="pageStats" class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-label">总元素</span>
+            <span class="stat-value" id="statTotal">-</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">链接</span>
+            <span class="stat-value" id="statLinks">-</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">图片</span>
+            <span class="stat-value" id="statImages">-</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">脚本</span>
+            <span class="stat-value" id="statScripts">-</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="devtools.js"></script>
+</body>
+</html>

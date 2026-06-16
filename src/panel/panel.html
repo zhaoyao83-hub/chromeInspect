@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Chrome Inspect - Network</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div class="app">
+    <!-- 顶部工具栏 -->
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <h1 class="logo">🔍 Network</h1>
+        <span class="target-url" id="targetUrl">—</span>
+      </div>
+      <div class="toolbar-right">
+        <input id="filterInput" type="text" placeholder="过滤请求..." class="filter-input" />
+        <button id="clearBtn" class="toolbar-btn" title="清空当前">🗑️</button>
+        <button id="clearAllBtn" class="toolbar-btn" title="清除所有历史记录">🧹</button>
+        <span id="requestCount" class="count">0</span>
+      </div>
+    </header>
+
+    <!-- 主区域：左列表 + 右详情 -->
+    <div class="main-area">
+      <!-- 左侧：请求列表 -->
+      <section class="list-panel" id="listPanel">
+        <div class="list-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-method">Method</th>
+                <th class="col-name">Name</th>
+                <th class="col-status">Status</th>
+                <th class="col-time">Time</th>
+              </tr>
+            </thead>
+            <tbody id="requestList"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="empty-state">
+          <p>等待请求...</p>
+          <p class="hint">在此页面保持打开，刷新目标页面即可看到请求</p>
+        </div>
+      </section>
+
+      <!-- 拖拽分隔条 -->
+      <div class="resize-handle" id="resizeHandle"></div>
+
+      <!-- 右侧：请求详情 -->
+      <section class="detail-panel" id="detailPanel">
+        <nav class="detail-tabs">
+          <button class="tab active" data-tab="headers">Headers</button>
+          <button class="tab" data-tab="payload">Payload</button>
+          <button class="tab" data-tab="preview">Preview</button>
+          <button class="tab" data-tab="response">Response</button>
+          <button class="tab" data-tab="timing">Timing</button>
+        </nav>
+
+        <div class="detail-content">
+          <div class="tab-pane active" id="pane-headers">
+            <div class="info-block">
+              <h3>General</h3>
+              <dl id="generalInfo"></dl>
+            </div>
+            <div class="info-block">
+              <div class="section-header">
+                <h3>Request Headers</h3>
+                <div class="section-actions">
+                  <button id="editReqHeadersBtn" class="small-btn" title="编辑 Headers">✏️ 编辑</button>
+                  <button id="saveReqHeadersBtn" class="small-btn btn-save" style="display:none" title="保存">✓ 保存</button>
+                </div>
+              </div>
+              <textarea id="reqHeaders" class="code-block edit-area" readonly rows="6" spellcheck="false"></textarea>
+            </div>
+            <div class="info-block">
+              <h3>Response Headers</h3>
+              <pre id="respHeaders" class="code-block"></pre>
+            </div>
+            <div class="resend-bar">
+              <button id="resendBtn" class="resend-btn">🚀 重新发送请求</button>
+              <button id="saveAsBtn" class="resend-btn save-as-btn">💾 另存为</button>
+              <span class="resend-hint">编辑 Headers 和 Payload 后点此重发</span>
+            </div>
+          </div>
+          <div class="tab-pane" id="pane-payload">
+            <div class="payload-toolbar">
+              <span>Payload</span>
+              <div class="payload-actions">
+                <label class="format-check" title="彩色 JSON 树形渲染">
+                  <input type="checkbox" id="formatPayloadCheck" />
+                  <span>Format</span>
+                </label>
+                <button id="editPayloadBtn" class="small-btn" title="编辑 Payload">✏️ 编辑</button>
+                <button id="savePayloadBtn" class="small-btn btn-save" style="display:none" title="保存">✓ 保存</button>
+                <button id="viewSourceBtn" class="small-btn">View source</button>
+              </div>
+            </div>
+            <textarea id="payloadContent" class="code-block json-view edit-area" readonly rows="10" spellcheck="false"></textarea>
+            <div id="payloadTreeView" class="json-tree" style="display:none;"></div>
+            <div class="resend-bar">
+              <button id="resendPayloadBtn" class="resend-btn">🚀 重新发送请求</button>
+              <button id="saveAsPayloadBtn" class="resend-btn save-as-btn">💾 另存为</button>
+              <span class="resend-hint">编辑 Headers 和 Payload 后点此重发</span>
+            </div>
+          </div>
+          <div class="tab-pane" id="pane-preview">
+            <div id="previewContent" class="json-tree"></div>
+          </div>
+          <div class="tab-pane" id="pane-response">
+            <pre id="responseContent" class="code-block"></pre>
+          </div>
+          <div class="tab-pane" id="pane-timing">
+            <div class="timing-bar-container">
+              <div class="timing-bar" id="timingBar"></div>
+            </div>
+            <dl id="timingInfo"></dl>
+          </div>
+        </div>
+
+        <div id="noSelection" class="no-selection">
+          <p>选择一个请求查看详情</p>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script src="panel.js"></script>
+</body>
+</html>

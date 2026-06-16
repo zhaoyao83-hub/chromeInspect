@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Chrome Inspect</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="popup-header">
+      <h1>🔍 Chrome Inspect</h1>
+      <p class="subtitle">Network Monitor</p>
+    </header>
+    <main class="popup-main">
+      <p class="desc">监控当前页面的 XHR / Fetch 网络请求</p>
+      <button id="openPanelBtn" class="btn btn-primary">打开 Network 面板</button>
+    </main>
+    <footer class="popup-footer">
+      <a href="../options/options.html" target="_blank" class="settings-link">⚙️ 设置</a>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
