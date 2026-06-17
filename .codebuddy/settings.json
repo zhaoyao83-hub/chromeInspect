@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "chrome-inspect": {
+      "command": "node",
+      "args": ["mcp/server.js"],
+      "cwd": "${workspaceFolder}"
+    }
+  }
+}

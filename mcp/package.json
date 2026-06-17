@@ -1,0 +1,14 @@
+{
+  "name": "chrome-inspect-mcp",
+  "version": "1.0.0",
+  "description": "MCP Server for Chrome Inspect - intercept and inspect browser network requests via CDP",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.13.1",
+    "chrome-remote-interface": "^0.33.2"
+  }
+}
