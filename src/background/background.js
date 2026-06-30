@@ -59,6 +59,12 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 
 // 点击扩展图标 → 打开 Network 面板（新标签页）
 chrome.action.onClicked.addListener(async (tab) => {
+  if (tab.id != null) {
+    markMcpActiveTab(tab.id).catch(err => {
+      console.warn('Chrome Inspect: 标记 MCP 活动页面失败', err);
+    });
+  }
+
   const panelUrl = chrome.runtime.getURL('src/panel/panel.html') + '?tabId=' + tab.id;
   // 查找是否已有 panel 页面打开
   const existing = await chrome.tabs.query({ url: chrome.runtime.getURL('src/panel/panel.html*') });
@@ -69,6 +75,23 @@ chrome.action.onClicked.addListener(async (tab) => {
     chrome.tabs.create({ url: panelUrl });
   }
 });
+
+async function markMcpActiveTab(tabId) {
+  const marker = {
+    source: 'chrome-inspect-extension',
+    sessionId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    timestamp: Date.now(),
+  };
+
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    world: 'MAIN',
+    func: (value) => {
+      window.__CHROME_INSPECT_MCP_ACTIVE__ = value;
+    },
+    args: [marker],
+  });
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {

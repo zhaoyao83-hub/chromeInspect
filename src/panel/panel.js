@@ -482,16 +482,13 @@
   }
 
   // ====== JSON Tree ======
-  var _jsonTreeUidCounter = 0;
 
   function renderJsonTree(data, depth) {
-    _jsonTreeUidCounter = 0; // 每次根调用重置计数器
     return renderJsonTreeNode(data, depth || 0);
   }
 
   function renderJsonTreeNode(data, depth) {
     var pad = depth * 16;
-    var uid = 'jt_' + (_jsonTreeUidCounter++);
 
     if (data === null) return '<div style="padding-left:' + pad + 'px"><span class="json-null">null</span></div>';
     if (typeof data !== 'object') {
@@ -518,9 +515,9 @@
     }
 
     var html = '<div style="padding-left:' + pad + 'px">';
-    html += '<span class="json-toggle" data-uid="' + uid + '">▼</span>';
+    html += '<span class="json-toggle">▼</span>';
     html += '<span class="json-bracket">' + (isArr ? '[' : '{') + '</span>';
-    html += '<div id="' + uid + '">';
+    html += '<div class="json-children">';
 
     entries.forEach(function (entry) {
       var k = entry[0], v = entry[1];
@@ -564,17 +561,19 @@
   }
 
   // 事件委托：JSON 折叠
+  // JSON 树结构: <span.json-toggle>▼</span> <span.json-bracket>{</span> <div.json-children>...</div> <span.json-bracket>}</span>
   document.addEventListener('click', function (e) {
     var toggle = e.target.closest('.json-toggle');
     if (!toggle) return;
-    var uid = toggle.dataset.uid;
-    var el = document.getElementById(uid);
-    if (!el) return;
-    if (el.style.display === 'none') {
-      el.style.display = 'block';
+    // 跳过两个兄弟节点：json-bracket 和 json-children
+    var children = toggle.nextElementSibling;
+    if (children) children = children.nextElementSibling;
+    if (!children || !children.classList.contains('json-children')) return;
+    if (children.style.display === 'none') {
+      children.style.display = 'block';
       toggle.textContent = '▼';
     } else {
-      el.style.display = 'none';
+      children.style.display = 'none';
       toggle.textContent = '▶';
     }
   });

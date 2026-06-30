@@ -440,6 +440,7 @@ dd {
   color: #4fc3f7;
 }
 .json-toggle:hover { text-decoration: underline; }
+.json-children { display: block; }
 
 /* Timing */
 .timing-bar-container {
