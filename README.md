@@ -269,8 +269,8 @@ codex mcp get chrome-inspect
 
 给其他 agent 从零接入时，可以按这个顺序执行：
 
-1. 确认项目路径，例如 `/Users/zhaoyao/www/chromeInspect`。
-2. 设置 `PROJECT_ROOT`，macOS/Linux 例如 `export PROJECT_ROOT="/Users/zhaoyao/www/chromeInspect"`，Windows PowerShell 例如 `$env:PROJECT_ROOT = "C:/path/to/chromeInspect"`，Windows CMD 例如 `set "PROJECT_ROOT=C:\path\to\chromeInspect"`。
+1. 确认项目路径，例如 `/path/to/chromeInspect`。
+2. 设置 `PROJECT_ROOT`，macOS/Linux 例如 `export PROJECT_ROOT="/path/to/chromeInspect"`，Windows PowerShell 例如 `$env:PROJECT_ROOT = "C:/path/to/chromeInspect"`，Windows CMD 例如 `set "PROJECT_ROOT=C:\path\to\chromeInspect"`。
 3. 安装依赖：macOS/Linux 执行 `cd "$PROJECT_ROOT/mcp" && npm install`；Windows PowerShell 执行 `Set-Location "$env:PROJECT_ROOT/mcp"; npm install`；Windows CMD 执行 `cd /d "%PROJECT_ROOT%\mcp" && npm install`。
 4. 添加 MCP：macOS/Linux 执行 `codex mcp add chrome-inspect -- node "$PROJECT_ROOT/mcp/server.js"`；Windows PowerShell 执行 `codex mcp add chrome-inspect -- node "$env:PROJECT_ROOT/mcp/server.js"`；Windows CMD 执行 `codex mcp add chrome-inspect -- node "%PROJECT_ROOT%\mcp\server.js"`。
 5. 检查 `codex mcp get chrome-inspect`，确保 `command`、`args` 正确。
