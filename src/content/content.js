@@ -17,6 +17,16 @@
     } catch (_) {}
   });
 
+  // 启动时从 background 获取 Mapping / Replace 规则并转发给 MAIN world 拦截器
+  chrome.runtime.sendMessage({ type: 'GET_RULES' })
+    .then(function (res) {
+      if (!res || !res.rules) return;
+      window.dispatchEvent(new CustomEvent('__chrome_inspect_rules__', {
+        detail: JSON.stringify(res.rules),
+      }));
+    })
+    .catch(function () {});
+
   console.log('[Chrome Inspect] Content script UI layer loaded');
 
   // 监听 background 发来的重发请求指令
@@ -124,6 +134,8 @@
       responseHeaders: req.responseHeaders || {},
       responseText: req.responseText || '',
       parsedResponse: req.parsedResponse || null,
+      mapped: !!req.mapped,
+      replaced: !!req.replaced,
       timestamp: new Date().toISOString(),
     };
   }

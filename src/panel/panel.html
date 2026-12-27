@@ -14,7 +14,16 @@
         <span class="target-url" id="targetUrl">—</span>
       </div>
       <div class="toolbar-right">
-        <input id="filterInput" type="text" placeholder="过滤请求..." class="filter-input" />
+        <div class="type-filter" id="typeFilter">
+          <button id="typeFilterBtn" type="button" class="type-filter-btn" title="按请求类型过滤">XHR / Fetch ▾</button>
+          <div id="typeFilterMenu" class="type-filter-menu" hidden>
+            <label class="type-filter-option"><input type="checkbox" value="xhr" checked /><span>XHR</span><span id="countXhr" class="type-count">0</span></label>
+            <label class="type-filter-option"><input type="checkbox" value="fetch" checked /><span>Fetch</span><span id="countFetch" class="type-count">0</span></label>
+            <label class="type-filter-option"><input type="checkbox" value="static" /><span>静态资源</span><span id="countStatic" class="type-count">0</span></label>
+          </div>
+        </div>
+        <input id="filterInput" type="text" placeholder="过滤 URL / Method..." class="filter-input" title="按 URL 或 Method 过滤" />
+        <input id="apiKeywordInput" type="text" placeholder="过滤接口关键字..." class="filter-input" title="在 URL、Payload 和响应内容中搜索关键字" />
         <button id="clearBtn" class="toolbar-btn" title="清空当前">🗑️</button>
         <button id="clearAllBtn" class="toolbar-btn" title="清除所有历史记录">🧹</button>
         <span id="requestCount" class="count">0</span>
@@ -55,6 +64,10 @@
           <button class="tab" data-tab="preview">Preview</button>
           <button class="tab" data-tab="response">Response</button>
           <button class="tab" data-tab="timing">Timing</button>
+          <div class="detail-tabs-actions">
+            <button class="tab action-tab" data-tab="mapping">🔗 Mapping</button>
+            <button class="tab action-tab" data-tab="replace">🔁 Replace</button>
+          </div>
         </nav>
 
         <div class="detail-content">
@@ -88,7 +101,7 @@
               <span>Payload</span>
               <div class="payload-actions">
                 <label class="format-check" title="彩色 JSON 树形渲染">
-                  <input type="checkbox" id="formatPayloadCheck" />
+                  <input type="checkbox" id="formatPayloadCheck" checked />
                   <span>Format</span>
                 </label>
                 <button id="editPayloadBtn" class="small-btn" title="编辑 Payload">✏️ 编辑</button>
@@ -115,6 +128,81 @@
               <div class="timing-bar" id="timingBar"></div>
             </div>
             <dl id="timingInfo"></dl>
+          </div>
+
+          <div class="tab-pane" id="pane-mapping">
+            <div class="rule-title">Mapping — 命中 URL 时直接返回映射数据，不再请求真实接口</div>
+            <div class="info-block">
+              <dl>
+                <dt>当前请求 URL</dt><dd id="mappingCurrentUrl">—</dd>
+              </dl>
+            </div>
+            <div class="rule-form">
+              <div class="rule-row">
+                <label>匹配 URL</label>
+                <input id="mappingRuleUrl" type="text" class="rule-input" placeholder="请求 URL" />
+                <select id="mappingMatchMode" class="rule-select">
+                  <option value="exact">精确匹配</option>
+                  <option value="ignore_query">忽略查询参数</option>
+                  <option value="contains">包含匹配</option>
+                </select>
+              </div>
+              <div class="rule-row">
+                <label>Status</label>
+                <input id="mappingStatus" type="number" class="rule-input rule-input-short" value="200" />
+                <label>Content-Type</label>
+                <input id="mappingContentType" type="text" class="rule-input" value="application/json" />
+              </div>
+              <div class="rule-row">
+                <label>响应内容</label>
+                <button id="fillMappingFromResponseBtn" class="small-btn">填入当前响应</button>
+                <button id="formatMappingJsonBtn" class="small-btn">格式化 JSON</button>
+              </div>
+              <textarea id="mappingBody" class="code-block edit-area" rows="10" spellcheck="false" placeholder="输入命中后直接返回的响应内容..."></textarea>
+              <div class="rule-actions">
+                <button id="saveMappingBtn" class="resend-btn">💾 保存 Mapping</button>
+                <button id="deleteMappingBtn" class="small-btn">删除当前 URL 规则</button>
+                <span id="mappingMsg" class="rule-hint"></span>
+              </div>
+            </div>
+            <div class="info-block">
+              <div class="section-header"><h3>已保存 Mapping</h3></div>
+              <div id="mappingList" class="rule-list"></div>
+            </div>
+          </div>
+
+          <div class="tab-pane" id="pane-replace">
+            <div class="rule-title">Replace — 正常请求接口，返回前替换响应内容</div>
+            <div class="info-block">
+              <dl>
+                <dt>当前请求 URL</dt><dd id="replaceCurrentUrl">—</dd>
+              </dl>
+            </div>
+            <div class="rule-form">
+              <div class="rule-row">
+                <label>匹配 URL</label>
+                <input id="replaceRuleUrl" type="text" class="rule-input" placeholder="请求 URL" />
+                <select id="replaceMatchMode" class="rule-select">
+                  <option value="exact">精确匹配</option>
+                  <option value="ignore_query">忽略查询参数</option>
+                  <option value="contains">包含匹配</option>
+                </select>
+              </div>
+              <div class="rule-row">
+                <label>替换内容</label>
+                <button id="addReplacePairBtn" class="small-btn">＋ 添加查找替换</button>
+              </div>
+              <div id="replacePairs" class="replace-pairs"></div>
+              <div class="rule-actions">
+                <button id="saveReplaceBtn" class="resend-btn">💾 保存 Replace</button>
+                <button id="deleteReplaceBtn" class="small-btn">删除当前 URL 规则</button>
+                <span id="replaceMsg" class="rule-hint"></span>
+              </div>
+            </div>
+            <div class="info-block">
+              <div class="section-header"><h3>已保存 Replace</h3></div>
+              <div id="replaceList" class="rule-list"></div>
+            </div>
           </div>
         </div>
 

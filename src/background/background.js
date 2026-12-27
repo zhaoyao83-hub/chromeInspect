@@ -11,8 +11,12 @@ let cachedSettings = {
 };
 let directoryHandle = null;
 
+// Mapping / Replace 规则缓存
+let cachedRules = { mappings: [], replaces: [] };
+
 // 初始化：加载设置和目录句柄
 initSettings().catch(err => console.error('initSettings 失败:', err));
+initRules().catch(err => console.error('initRules 失败:', err));
 async function initSettings() {
   try {
     const { settings } = await chrome.storage.local.get('settings');
@@ -27,6 +31,43 @@ async function initSettings() {
   } catch (err) {
     console.error('Chrome Inspect: 初始化设置失败', err);
   }
+}
+
+// ====== Mapping / Replace 规则 ======
+function normalizeRules(rules) {
+  return {
+    mappings: Array.isArray(rules && rules.mappings) ? rules.mappings : [],
+    replaces: Array.isArray(rules && rules.replaces) ? rules.replaces : [],
+  };
+}
+
+async function initRules() {
+  try {
+    const { responseRules } = await chrome.storage.local.get('responseRules');
+    if (responseRules) cachedRules = normalizeRules(responseRules);
+    await pushRulesToAllTabs();
+  } catch (err) {
+    console.error('Chrome Inspect: 加载规则失败', err);
+  }
+}
+
+async function pushRulesToTab(tabId) {
+  if (tabId == null) return;
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'MAIN',
+      func: (rules) => { window.__chromeInspectRules__ = rules; },
+      args: [cachedRules],
+    });
+  } catch (_) {
+    // 标签页可能不可注入（如 chrome:// 页面），忽略
+  }
+}
+
+async function pushRulesToAllTabs() {
+  const tabs = await chrome.tabs.query({}).catch(() => []);
+  await Promise.all(tabs.map(tab => pushRulesToTab(tab.id)));
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -127,6 +168,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true; // 异步响应
     }
 
+    case 'GET_RULES': {
+      sendResponse({ rules: cachedRules });
+      return false;
+    }
+
+    case 'SAVE_RULES': {
+      cachedRules = normalizeRules(message.rules);
+      chrome.storage.local.set({ responseRules: cachedRules }).catch(err => {
+        console.error('Chrome Inspect: 保存规则失败', err);
+      });
+      if (message.tabId != null) pushRulesToTab(message.tabId);
+      pushRulesToAllTabs();
+      sendResponse({ success: true, rules: cachedRules });
+      return false;
+    }
+
     case 'GET_PAGE_INFO':
       if (sender.tab) {
         sendResponse({ tabId: sender.tab.id, url: sender.tab.url, title: sender.tab.title });
@@ -148,6 +205,10 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'loading' && changeInfo.url) {
     requestsByTab.delete(tabId);
+  }
+  // 页面导航完成后重新注入规则，保证后续请求命中
+  if (changeInfo.status === 'loading' || changeInfo.status === 'complete') {
+    pushRulesToTab(tabId);
   }
 });
 

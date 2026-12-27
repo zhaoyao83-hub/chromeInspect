@@ -39,6 +39,151 @@
   }
   let requestIdCounter = 0;
 
+  // ====== Mapping / Replace 规则执行 ======
+  // 规则由 background.js 注入到 window.__chromeInspectRules__，每次请求时动态读取
+
+  // 接收 content script（ISOLATED world）转发的规则，确保 document_start 后尽早生效
+  window.addEventListener('__chrome_inspect_rules__', function (e) {
+    try { window.__chromeInspectRules__ = JSON.parse(e.detail); } catch (_) {}
+  });
+
+  function getRules() {
+    try { return window.__chromeInspectRules__ || {}; } catch (_) { return {}; }
+  }
+
+  function stripQuery(url) {
+    try {
+      var u = new URL(url, location.href);
+      u.search = '';
+      u.hash = '';
+      return u.href;
+    } catch (_) {
+      return String(url || '').split('?')[0].split('#')[0];
+    }
+  }
+
+  function ruleMatches(rule, url) {
+    if (!rule || rule.enabled === false || !rule.url) return false;
+    if (rule.match === 'ignore_query') return stripQuery(url) === stripQuery(rule.url);
+    if (rule.match === 'contains') return url.indexOf(rule.url) !== -1;
+    if (url === rule.url) return true;
+    // 相对 URL 与绝对 URL 等价匹配
+    try {
+      return new URL(url, location.href).href === new URL(rule.url, location.href).href;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function findMapping(url) {
+    var list = getRules().mappings || [];
+    for (var i = 0; i < list.length; i++) {
+      if (ruleMatches(list[i], url)) return list[i];
+    }
+    return null;
+  }
+
+  function findReplace(url) {
+    var list = getRules().replaces || [];
+    // 后添加的规则优先
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (ruleMatches(list[i], url)) return list[i];
+    }
+    return null;
+  }
+
+  function applyReplace(text, rule) {
+    if (typeof text !== 'string' || !rule || !Array.isArray(rule.pairs)) return text;
+    var out = text;
+    for (var i = 0; i < rule.pairs.length; i++) {
+      var find = rule.pairs[i].find;
+      if (typeof find === 'string' && find.length > 0) {
+        var replacement = rule.pairs[i].replace == null ? '' : String(rule.pairs[i].replace);
+        out = out.split(find).join(replacement);
+      }
+    }
+    return out;
+  }
+
+  // 命中 Mapping：不发起真实请求，直接以映射数据响应
+  function fulfillFetchWithMapping(req, rule) {
+    var body = rule.body == null ? '' : String(rule.body);
+    var status = Number(rule.status) || 200;
+    var statusText = rule.statusText || 'OK';
+    var ct = String(rule.contentType || 'application/json').replace(/[\r\n]/g, '').trim() || 'application/json';
+    var headers = { 'content-type': ct };
+    var response;
+    try {
+      response = new Response(body, { status: status, statusText: statusText, headers: headers });
+    } catch (_) {
+      status = 200;
+      statusText = 'OK';
+      ct = 'application/json';
+      headers = { 'content-type': ct };
+      try {
+        response = new Response(body, { status: 200, statusText: statusText, headers: headers });
+      } catch (__) {
+        body = '{}';
+        response = new Response(body, { status: 200, statusText: statusText, headers: headers });
+      }
+    }
+    req.status = status;
+    req.statusText = statusText;
+    req.responseHeaders = headers;
+    req.responseText = body;
+    req.parsedResponse = null;
+    if (ct.indexOf('json') !== -1) {
+      try { req.parsedResponse = safeJsonParse(body); } catch (_) {}
+    }
+    req.endTime = Date.now();
+    req.duration = req.endTime - req.start;
+    req.mapped = true;
+    pushRequest(req);
+    return response;
+  }
+
+  // 命中 Mapping：伪造 XHR 响应对象并触发 load 事件，不发真实请求
+  function fulfillXhrWithMapping(xhr, req, rule) {
+    var body = rule.body == null ? '' : String(rule.body);
+    var status = Number(rule.status) || 200;
+    var statusText = rule.statusText || 'OK';
+    var ct = rule.contentType || 'application/json';
+    var headers = { 'content-type': ct };
+
+    var readyStateVal = 1;
+    Object.defineProperty(xhr, 'readyState', { configurable: true, get: function () { return readyStateVal; } });
+    Object.defineProperty(xhr, 'status', { configurable: true, get: function () { return status; } });
+    Object.defineProperty(xhr, 'statusText', { configurable: true, get: function () { return statusText; } });
+    Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () { return body; } });
+    Object.defineProperty(xhr, 'response', { configurable: true, get: function () {
+      if (xhr.responseType === 'json') { try { return JSON.parse(body); } catch (_) { return null; } }
+      if (xhr.responseType === 'arraybuffer') {
+        var buf = new ArrayBuffer(body.length);
+        var view = new Uint8Array(buf);
+        for (var i = 0; i < body.length; i++) view[i] = body.charCodeAt(i) & 0xff;
+        return buf;
+      }
+      return body;
+    } });
+    Object.defineProperty(xhr, 'responseURL', { configurable: true, get: function () { return req.url; } });
+    xhr.getAllResponseHeaders = function () { return 'content-type: ' + ct + '\r\n'; };
+    xhr.getResponseHeader = function (name) { return headers[String(name).toLowerCase()] || null; };
+
+    function fire(type) {
+      try { xhr.dispatchEvent(new Event(type)); } catch (_) {}
+    }
+
+    req.mapped = true;
+    fire('loadstart');
+    readyStateVal = 2; fire('readystatechange');
+    readyStateVal = 3; fire('readystatechange');
+    readyStateVal = 4; fire('readystatechange');
+    finishXHR(xhr, req, 'load');
+    fire('progress');
+    fire('load');
+    fire('loadend');
+  }
+
   // ---- XHR 拦截 ----
   const _open = XMLHttpRequest.prototype.open;
   const _send = XMLHttpRequest.prototype.send;
@@ -77,7 +222,25 @@
       req.start = Date.now();
 
       var self = this;
+      var mapped = findMapping(req.url);
+      if (mapped) {
+        setTimeout(function () {
+          try {
+            fulfillXhrWithMapping(self, req, mapped);
+          } catch (err) {
+            // 映射执行异常时仍结束 XHR，避免页面一直等待
+            req.status = 0;
+            req.statusText = (err && err.message) || 'Mapping Error';
+            try { Object.defineProperty(self, 'status', { configurable: true, get: function () { return 0; } }); } catch (_) {}
+            try { self.dispatchEvent(new Event('error')); self.dispatchEvent(new Event('loadend')); } catch (_) {}
+            pushRequest(req);
+          }
+        }, 0);
+        return;
+      }
+
       self.addEventListener('load', function () {
+        applyXhrReplace(self, req);
         finishXHR(self, req, 'load');
       });
       self.addEventListener('error', function () {
@@ -89,6 +252,25 @@
     }
     return _send.apply(this, arguments);
   };
+
+  // 命中 Replace：在真实 XHR 响应返回给页面前替换内容
+  function applyXhrReplace(xhr, req) {
+    var rule = findReplace(req.url);
+    if (!rule) return;
+    var origText;
+    try { origText = xhr.responseText; } catch (_) {
+      try { origText = JSON.stringify(xhr.response); } catch (__) { origText = null; }
+    }
+    if (typeof origText !== 'string') return;
+    var replacedText = applyReplace(origText, rule);
+    if (replacedText === origText) return;
+    Object.defineProperty(xhr, 'responseText', { configurable: true, get: function () { return replacedText; } });
+    Object.defineProperty(xhr, 'response', { configurable: true, get: function () {
+      if (xhr.responseType === 'json') { try { return JSON.parse(replacedText); } catch (_) { return null; } }
+      return replacedText;
+    } });
+    req.replaced = true;
+  }
 
   function finishXHR(xhr, req, event) {
     req.status = xhr.status;
@@ -173,6 +355,11 @@
       } catch (_) {}
     }
 
+    var mapped = findMapping(url);
+    if (mapped) {
+      return fulfillFetchWithMapping(req, mapped);
+    }
+
     try {
       var response = await _fetch.call(this, input, init);
 
@@ -185,6 +372,21 @@
       var cloned = response.clone();
       try {
         var respText = await cloned.text();
+        var replaceRule = findReplace(url);
+        if (replaceRule) {
+          var replacedText = applyReplace(respText, replaceRule);
+          if (replacedText !== respText) {
+            var respHeaders = new Headers(response.headers);
+            respHeaders.delete('content-length');
+            response = new Response(replacedText, {
+              status: response.status,
+              statusText: response.statusText,
+              headers: respHeaders,
+            });
+            respText = replacedText;
+            req.replaced = true;
+          }
+        }
         req.responseText = respText;
 
         var ct = response.headers.get('content-type') || '';
