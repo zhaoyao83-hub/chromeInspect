@@ -239,6 +239,10 @@
         return;
       }
 
+      // jQuery 等在 readystatechange(4) 即读取响应，须在页面处理器之前替换
+      self.addEventListener('readystatechange', function () {
+        if (self.readyState === 4) applyXhrReplace(self, req);
+      });
       self.addEventListener('load', function () {
         applyXhrReplace(self, req);
         finishXHR(self, req, 'load');
@@ -255,6 +259,7 @@
 
   // 命中 Replace：在真实 XHR 响应返回给页面前替换内容
   function applyXhrReplace(xhr, req) {
+    if (req.replaced) return;
     var rule = findReplace(req.url);
     if (!rule) return;
     var origText;

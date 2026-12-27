@@ -408,8 +408,13 @@
       previewContent.innerHTML = '<span style="color:#606060;">(无预览)</span>';
     }
 
-    // Response
-    responseContent.textContent = req.responseText || '(无响应内容)';
+    // Response — JSON 语法高亮
+    var respText = req.responseText || '';
+    if (respText && looksLikeJson(respText)) {
+      responseContent.innerHTML = highlightJson(respText);
+    } else {
+      responseContent.textContent = respText || '(无响应内容)';
+    }
 
     // Timing
     timingBar.style.width = Math.min(req.duration / 10, 100) + '%';
@@ -873,9 +878,49 @@
 
   function esc(str) {
     if (!str) return '';
-    var div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // Response JSON 语法高亮（保留原始排版，仅对 token 着色）
+  var JSON_TOKEN_RE = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false)\b|\b(null)\b/g;
+
+  function looksLikeJson(text) {
+    var trimmed = text.trim();
+    if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[')) return false;
+    try { JSON.parse(trimmed); return true; } catch (_) { return false; }
+  }
+
+  function highlightJson(text) {
+    var html = '';
+    var last = 0;
+    var m;
+    JSON_TOKEN_RE.lastIndex = 0;
+    while ((m = JSON_TOKEN_RE.exec(text)) !== null) {
+      html += esc(text.slice(last, m.index));
+      if (m[1]) {
+        if (m[2]) {
+          html += '<span class="json-key">' + esc(m[1]) + '</span>' + esc(m[2]);
+        } else if (m[1].indexOf('"__SNOWFLAKE__') === 0) {
+          html += '<span class="json-number json-snowflake">' + esc(m[1].slice(14, -1)) + '</span>';
+        } else {
+          html += '<span class="json-string">' + esc(m[1]) + '</span>';
+        }
+      } else if (m[3]) {
+        html += '<span class="json-number">' + esc(m[3]) + '</span>';
+      } else if (m[4]) {
+        html += '<span class="json-boolean">' + esc(m[4]) + '</span>';
+      } else if (m[5]) {
+        html += '<span class="json-null">' + esc(m[5]) + '</span>';
+      }
+      last = m.index + m[0].length;
+    }
+    html += esc(text.slice(last));
+    return html;
   }
 
   function fmtObj(obj) {

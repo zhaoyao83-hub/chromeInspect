@@ -55,7 +55,7 @@ async function pushRulesToTab(tabId) {
   if (tabId == null) return;
   try {
     await chrome.scripting.executeScript({
-      target: { tabId },
+      target: { tabId, allFrames: true },
       world: 'MAIN',
       func: (rules) => { window.__chromeInspectRules__ = rules; },
       args: [cachedRules],
