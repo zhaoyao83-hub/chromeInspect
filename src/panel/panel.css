@@ -327,6 +327,26 @@ body {
 .tab-pane { display: none; overflow-y: auto; }
 .tab-pane.active { display: block; }
 
+/* 各标签页顶部 URL 展示条，方便截屏时识别接口 */
+.pane-url-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  background: #252526;
+  border: 1px solid #3e3e42;
+  border-radius: 4px;
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+.pane-url-bar .pane-url-text {
+  color: #d4d4d4;
+  user-select: text;
+}
+
 .no-selection {
   flex: 1;
   display: flex;

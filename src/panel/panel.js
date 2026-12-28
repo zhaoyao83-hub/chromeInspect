@@ -30,6 +30,7 @@
   const formatPayloadCheck = document.getElementById('formatPayloadCheck');
   const previewContent = document.getElementById('previewContent');
   const responseContent = document.getElementById('responseContent');
+  const paneUrlBars = document.querySelectorAll('.pane-url-bar');
   const timingBar = document.getElementById('timingBar');
   const timingInfo = document.getElementById('timingInfo');
   const viewSourceBtn = document.getElementById('viewSourceBtn');
@@ -378,6 +379,12 @@
       '<dt>Type</dt><dd>' + req.type.toUpperCase() + '</dd>' +
       '<dt>Time</dt><dd>' + (req.duration != null ? req.duration + ' ms' : '-') + '</dd>' +
       '<dt>Timestamp</dt><dd>' + (req.timestamp || '-') + '</dd>';
+
+    // Payload / Preview / Response 顶部 URL 展示条
+    var paneUrlHtml =
+      '<span class="method-tag method-' + esc(req.method) + '">' + esc(req.method) + '</span>' +
+      '<span class="pane-url-text">' + esc(req.url) + '</span>';
+    paneUrlBars.forEach(function (bar) { bar.innerHTML = paneUrlHtml; });
 
     // Request Headers — 可编辑
     var reqHeadersObj = req.requestHeaders && Object.keys(req.requestHeaders).length > 0
