@@ -65,9 +65,9 @@
 
   // ===== 状态 =====
   let allRequests = [];
+  let filteredRows = [];
   const searchTextCache = new WeakMap();
   const staticCache = new WeakMap();
-  let selectedId = null;
   let targetTabId = null;
   let currentReq = null;
   let rules = { mappings: [], replaces: [] };
@@ -112,13 +112,20 @@
     // 清空按钮
     clearBtn.addEventListener('click', function () {
       allRequests = [];
-      selectedId = null;
       currentReq = null;
       renderList();
       if (targetTabId) {
         chrome.runtime.sendMessage({ type: 'CLEAR_REQUESTS', tabId: targetTabId });
       }
       hideDetail();
+    });
+
+    // 事件委托到 tbody：实时请求会重建列表 DOM，委托可避免点击落在被替换的行上而丢失
+    requestList.addEventListener('click', function (e) {
+      var tr = e.target && e.target.closest ? e.target.closest('tr') : null;
+      if (!tr || !requestList.contains(tr)) return;
+      var idx = parseInt(tr.dataset.index, 10);
+      if (!isNaN(idx) && filteredRows[idx]) selectRequest(filteredRows[idx]);
     });
 
     // 过滤：URL / Method 与接口关键字可组合使用
@@ -309,6 +316,7 @@
       return true;
     });
 
+    filteredRows = filtered;
     updateTypeFilterCounts();
     requestCount.textContent = filtered.length;
 
@@ -319,15 +327,15 @@
     }
     emptyState.style.display = 'none';
 
-    requestList.innerHTML = filtered.map(function (r) {
+    requestList.innerHTML = filtered.map(function (r, index) {
       var name = extractName(r.url);
       var statusClass = statusToClass(r.status);
       var methodClass = 'method-' + r.method;
-      var sel = selectedId === r.id ? ' selected' : '';
+      var sel = currentReq === r ? ' selected' : '';
       var badges = (r.mapped ? '<span class="rule-badge badge-mapped">MOCK</span>' : '') +
         (r.replaced ? '<span class="rule-badge badge-replaced">REPL</span>' : '');
       return (
-        '<tr data-id="' + r.id + '" class="' + sel + '">' +
+        '<tr data-index="' + index + '" class="' + sel + '">' +
         '<td><span class="method-tag ' + methodClass + '">' + r.method + '</span></td>' +
         '<td class="name-cell" title="' + esc(r.url) + '">' + badges + esc(name) + '</td>' +
         '<td class="' + statusClass + '">' + fmtStatus(r.status) + '</td>' +
@@ -335,18 +343,11 @@
         '</tr>'
       );
     }).join('');
-
-    requestList.querySelectorAll('tr').forEach(function (tr) {
-      tr.addEventListener('click', function () {
-        selectRequest(parseInt(tr.dataset.id));
-      });
-    });
   }
 
-  function selectRequest(id) {
-    selectedId = id;
-    currentReq = allRequests.find(function (r) { return r.id === id; });
-    if (!currentReq) return;
+  function selectRequest(req) {
+    if (!req) return;
+    currentReq = req;
     // 重置编辑状态
     reqHeadersEdited = false;
     payloadEdited = false;
