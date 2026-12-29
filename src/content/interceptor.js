@@ -37,7 +37,14 @@
       try { return JSON.parse(text); } catch (_) { return null; }
     }
   }
+  // 每个 frame（含 iframe）都会独立注入本拦截器，计数器各自从 0 开始。
+  // 汇总到同一个 tab 后会出现重复 id，因此为每个 frame 加随机前缀保证全局唯一。
+  const requestIdPrefix = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '-';
   let requestIdCounter = 0;
+
+  function nextRequestId() {
+    return requestIdPrefix + (++requestIdCounter);
+  }
 
   // ====== Source 溯源：用户操作区域 / 响应渲染影响区域 ======
   var lastInteraction = null;
@@ -318,7 +325,7 @@
 
   XMLHttpRequest.prototype.open = function (method, url, ...args) {
     this.__ci = {
-      id: ++requestIdCounter,
+      id: nextRequestId(),
       type: 'xhr',
       method: method.toUpperCase(),
       url: typeof url === 'string' ? url : String(url),
@@ -443,7 +450,7 @@
     var method = ((init && init.method) || 'GET').toUpperCase();
 
     var req = {
-      id: ++requestIdCounter,
+      id: nextRequestId(),
       type: 'fetch',
       method: method,
       url: url,
