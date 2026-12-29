@@ -33,6 +33,7 @@
   const paneUrlBars = document.querySelectorAll('.pane-url-bar');
   const timingBar = document.getElementById('timingBar');
   const timingInfo = document.getElementById('timingInfo');
+  const sourceContent = document.getElementById('sourceContent');
   const viewSourceBtn = document.getElementById('viewSourceBtn');
   const resendBtn = document.getElementById('resendBtn');
   const resendPayloadBtn = document.getElementById('resendPayloadBtn');
@@ -121,9 +122,15 @@
       hideDetail();
     });
 
-    // 过滤：URL / Method 与接口关键字可组合使用
-    filterInput.addEventListener('input', renderList);
-    apiKeywordInput.addEventListener('input', renderList);
+    // 过滤：URL / Method 与接口关键字可组合使用，并高亮详情中的命中关键字
+    filterInput.addEventListener('input', function () {
+      renderList();
+      updateDetailKeywordHighlights();
+    });
+    apiKeywordInput.addEventListener('input', function () {
+      renderList();
+      updateDetailKeywordHighlights();
+    });
 
     // View source
     viewSourceBtn.addEventListener('click', function () {
@@ -181,6 +188,10 @@
       if (msg.type === 'NEW_REQUEST' && sender.tab && targetTabId === sender.tab.id) {
         allRequests.push(msg.request);
         renderList();
+      } else if (msg.type === 'SOURCE_UPDATE' && currentReq && msg.source && msg.source.id === currentReq.id) {
+        currentReq.source = currentReq.source || {};
+        currentReq.source.affected = msg.source.affected;
+        renderSource(currentReq);
       }
     });
   }
@@ -427,6 +438,9 @@
     timingBar.style.width = Math.min(req.duration / 10, 100) + '%';
     timingInfo.innerHTML =
       '<dt>总耗时</dt><dd>' + (req.duration != null ? req.duration + ' ms' : '-') + '</dd>';
+
+    renderSource(req);
+    updateDetailKeywordHighlights();
   }
 
   function hideDetail() {
@@ -442,6 +456,64 @@
     document.querySelectorAll('.tab-pane').forEach(function (p) { p.classList.remove('active'); });
     var pane = document.getElementById('pane-' + name);
     if (pane) pane.classList.add('active');
+  }
+
+  // ====== Source 溯源展示 ======
+  var ACTION_LABELS = {
+    click: '点击', pointerdown: '按下', submit: '表单提交', keydown: '按键',
+    childList: '节点变化', attributes: '属性变化', characterData: '文本变化',
+  };
+
+  function renderElementRow(info) {
+    if (!info) return '';
+    var meta = [];
+    if (info.rect) meta.push('坐标 ' + info.rect.x + ',' + info.rect.y + ' · ' + info.rect.w + '×' + info.rect.h);
+    if (info.action) meta.push(ACTION_LABELS[info.action] || info.action);
+    var idCls = info.id ? '#' + info.id : (info.className ? '.' + info.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+    return (
+      '<div class="source-element">' +
+      '<div class="source-element-info">' +
+      '<div class="source-selector">' + esc(info.tag + (idCls ? idCls : '')) + ' — ' + esc(info.selector) + '</div>' +
+      (info.text ? '<div class="source-text">' + esc(info.text) + '</div>' : '') +
+      (meta.length ? '<div class="source-meta">' + esc(meta.join(' · ')) + '</div>' : '') +
+      '</div>' +
+      '<button class="small-btn highlight-el-btn" data-selector="' + esc(info.selector) + '" title="在页面中高亮该区域">定位</button>' +
+      '</div>'
+    );
+  }
+
+  function renderSource(req) {
+    var src = req.source || {};
+    var isUser = src.trigger === 'user';
+    var html =
+      '<div class="source-badge ' + (isUser ? 'user' : 'auto') + '">' +
+      (isUser ? '👆 用户触发 · ' + esc(ACTION_LABELS[src.interactionType] || src.interactionType || '交互') : '⚙️ 非用户触发 · 自动/定时/渲染链路') +
+      '</div>';
+
+    if (isUser && src.interaction) {
+      html += '<div class="source-card"><h3>用户操作区域</h3>' + renderElementRow(src.interaction) + '</div>';
+    } else if (!isUser) {
+      html += '<div class="source-card"><h3>响应渲染影响区域（基于响应后 DOM 变化推测）</h3>';
+      if (Array.isArray(src.affected) && src.affected.length) {
+        html += src.affected.map(renderElementRow).join('');
+      } else {
+        html += '<div class="source-hint">暂未观测到明显 DOM 变化；若响应经前端缓存或异步渲染，可稍后重新选中该请求。</div>';
+      }
+      html += '</div>';
+    }
+
+    html += '<div class="info-block"><h3>调用栈（Initiator）</h3>' +
+      (src.stack ? '<pre class="source-stack">' + esc(src.stack) + '</pre>' : '<div class="source-hint">(无调用栈)</div>') +
+      '</div>';
+    sourceContent.innerHTML = html;
+
+    sourceContent.querySelectorAll('.highlight-el-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var selector = btn.dataset.selector;
+        if (!selector || !targetTabId) return;
+        chrome.runtime.sendMessage({ type: 'HIGHLIGHT_ELEMENT', tabId: targetTabId, selector: selector });
+      });
+    });
   }
 
   // ====== Mapping / Replace 规则 ======
@@ -930,6 +1002,63 @@
     return html;
   }
 
+  // ====== 过滤关键字高亮（Response / Preview / Payload 树） ======
+  function escapeRegExp(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function buildKeywordRegex() {
+    var keywords = [apiKeywordInput.value, filterInput.value]
+      .map(function (v) { return (v || '').trim(); })
+      .filter(function (v) { return v.length > 0; })
+      .sort(function (a, b) { return b.length - a.length; });
+    if (!keywords.length) return null;
+    return new RegExp('(' + keywords.map(escapeRegExp).join('|') + ')', 'gi');
+  }
+
+  function clearKeywordHighlights() {
+    document.querySelectorAll('mark.keyword-hit').forEach(function (mark) {
+      var parent = mark.parentNode;
+      if (!parent) return;
+      parent.replaceChild(document.createTextNode(mark.textContent), mark);
+      parent.normalize();
+    });
+  }
+
+  function highlightKeywordInElement(el, regex) {
+    if (!el || !regex) return;
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue;
+      regex.lastIndex = 0;
+      var m, pos = 0, frag = null;
+      while ((m = regex.exec(text)) !== null) {
+        if (!frag) frag = document.createDocumentFragment();
+        if (m.index > pos) frag.appendChild(document.createTextNode(text.slice(pos, m.index)));
+        var mark = document.createElement('mark');
+        mark.className = 'keyword-hit';
+        mark.textContent = m[0];
+        frag.appendChild(mark);
+        pos = m.index + m[0].length;
+        if (m[0].length === 0) regex.lastIndex++;
+      }
+      if (!frag) return;
+      if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
+  function updateDetailKeywordHighlights() {
+    clearKeywordHighlights();
+    var regex = buildKeywordRegex();
+    if (!regex) return;
+    highlightKeywordInElement(responseContent, regex);
+    highlightKeywordInElement(previewContent, regex);
+    highlightKeywordInElement(payloadTreeView, regex);
+  }
+
   function fmtObj(obj) {
     try { return JSON.stringify(obj, null, 2); } catch (_) { return String(obj); }
   }
@@ -953,6 +1082,7 @@
     } else {
       showRawPayload();
     }
+    updateDetailKeywordHighlights();
   }
 
   function showRawPayload() {

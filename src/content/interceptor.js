@@ -39,6 +39,133 @@
   }
   let requestIdCounter = 0;
 
+  // ====== Source 溯源：用户操作区域 / 响应渲染影响区域 ======
+  var lastInteraction = null;
+  var recentMutations = [];
+  var mutationObserver = null;
+
+  function buildSelector(el) {
+    if (el.id) return '#' + el.id;
+    var parts = [];
+    var cur = el;
+    for (var depth = 0; cur && cur.nodeType === 1 && depth < 6; depth++) {
+      var seg = cur.tagName.toLowerCase();
+      if (cur.id) { parts.unshift('#' + cur.id); break; }
+      if (cur.className && typeof cur.className === 'string') {
+        var cls = cur.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).join('.');
+        if (cls) seg += '.' + cls;
+      }
+      var parent = cur.parentNode;
+      if (parent && parent.nodeType === 1) {
+        var siblings = Array.prototype.filter.call(parent.children, function (n) { return n.tagName === cur.tagName; });
+        if (siblings.length > 1) seg += ':nth-of-type(' + (siblings.indexOf(cur) + 1) + ')';
+      }
+      parts.unshift(seg);
+      cur = parent;
+      if (cur && (cur.tagName === 'BODY' || cur.tagName === 'HTML')) break;
+    }
+    return parts.join(' > ');
+  }
+
+  function describeElement(el, withRect) {
+    if (!el || el.nodeType !== 1) return null;
+    var text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().substring(0, 80);
+    var rect = null;
+    if (withRect) {
+      try {
+        var r = el.getBoundingClientRect();
+        if (r) rect = { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      } catch (_) {}
+    }
+    return {
+      tag: el.tagName.toLowerCase(),
+      id: el.id || '',
+      className: typeof el.className === 'string' ? el.className.substring(0, 120) : '',
+      text: text,
+      selector: buildSelector(el),
+      rect: rect,
+    };
+  }
+
+  function recordInteraction(e) {
+    var el = e.target;
+    if (!el || el.nodeType !== 1) return;
+    lastInteraction = {
+      timestamp: Date.now(),
+      type: e.type,
+      element: describeElement(el, true),
+    };
+  }
+
+  ['click', 'pointerdown', 'submit', 'keydown'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+      recordInteraction(e);
+    }, true);
+  });
+
+  function captureStack() {
+    try {
+      return (new Error().stack || '').split('\n').slice(2, 9).join('\n');
+    } catch (_) { return ''; }
+  }
+
+  function startMutationObserver() {
+    if (mutationObserver) return;
+    try {
+      mutationObserver = new MutationObserver(function (records) {
+        var now = Date.now();
+        var items = [];
+        for (var i = 0; i < records.length; i++) {
+          var rec = records[i];
+          var targets = [];
+          if (rec.type === 'childList') {
+            Array.prototype.forEach.call(rec.addedNodes, function (n) { if (n.nodeType === 1) targets.push(n); });
+            Array.prototype.forEach.call(rec.removedNodes, function (n) { if (n.nodeType === 1) targets.push(n); });
+          } else if (rec.target && rec.target.nodeType === 1) {
+            targets.push(rec.target);
+          }
+          for (var j = 0; j < targets.length && items.length < 12; j++) {
+            var info = describeElement(targets[j], false);
+            if (info && !items.some(function (x) { return x.selector === info.selector && x.text === info.text; })) {
+              info.action = rec.type;
+              items.push(info);
+            }
+          }
+        }
+        if (!items.length) return;
+        recentMutations.push({ timestamp: now, items: items });
+        if (recentMutations.length > 40) recentMutations.shift();
+      });
+      mutationObserver.observe(document.documentElement || document, {
+        subtree: true, childList: true, attributes: true, characterData: true,
+        attributeFilter: ['class', 'style', 'value', 'src', 'href'],
+      });
+    } catch (_) {}
+  }
+
+  function dispatchSourceUpdate(source) {
+    try {
+      window.dispatchEvent(new CustomEvent('__chrome_inspect_source__', { detail: JSON.stringify(source) }));
+    } catch (_) {}
+  }
+
+  function collectAffectedArea(req) {
+    var end = req.endTime || Date.now();
+    var items = [];
+    for (var i = recentMutations.length - 1; i >= 0; i--) {
+      var m = recentMutations[i];
+      if (m.timestamp < end - 100 || m.timestamp > Date.now()) continue;
+      for (var j = 0; j < m.items.length && items.length < 15; j++) {
+        var it = m.items[j];
+        if (!items.some(function (x) { return x.selector === it.selector && x.text === it.text; })) {
+          items.push(it);
+        }
+      }
+    }
+    if (items.length) dispatchSourceUpdate({ id: req.id, affected: items });
+  }
+
   // ====== Mapping / Replace 规则执行 ======
   // 规则由 background.js 注入到 window.__chromeInspectRules__，每次请求时动态读取
 
@@ -423,10 +550,23 @@
     if (req.responseText && req.responseText.length > 200000) {
       req.responseText = req.responseText.substring(0, 200000) + '\n... [truncated]';
     }
-    capturedRequests.push(Object.assign({}, req));
 
-    // 通过 CustomEvent 通知 content script 的 UI 层
+    // 溯源：1.5s 内的用户交互视为该请求的操作来源；否则按响应后的 DOM 变化推断渲染影响区域
+    startMutationObserver();
+    var user = lastInteraction && (Date.now() - lastInteraction.timestamp < 1500);
+    req.source = {
+      trigger: user ? 'user' : 'auto',
+      interactionType: user ? lastInteraction.type : null,
+      interaction: user ? lastInteraction.element : null,
+      stack: captureStack(),
+      affected: null,
+    };
+    capturedRequests.push(Object.assign({}, req));
     dispatchNewRequest(req);
+
+    if (!user) {
+      setTimeout(function () { collectAffectedArea(req); }, 600);
+    }
   }
 
   function dispatchNewRequest(req) {

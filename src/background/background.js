@@ -184,6 +184,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return false;
     }
 
+    case 'HIGHLIGHT_ELEMENT': {
+      if (message.tabId != null && message.selector) {
+        chrome.scripting.executeScript({
+          target: { tabId: message.tabId },
+          world: 'MAIN',
+          func: (selector) => {
+            try {
+              document.querySelectorAll('.ci-source-highlight').forEach((n) => n.remove());
+              const el = document.querySelector(selector);
+              if (!el) return;
+              const r = el.getBoundingClientRect();
+              const box = document.createElement('div');
+              box.className = 'ci-source-highlight';
+              box.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #ff3b30;background:rgba(255,59,48,.12);border-radius:3px;box-shadow:0 0 0 1px #fff;';
+              box.style.left = r.left + 'px';
+              box.style.top = r.top + 'px';
+              box.style.width = r.width + 'px';
+              box.style.height = r.height + 'px';
+              (document.body || document.documentElement).appendChild(box);
+              setTimeout(() => box.remove(), 3000);
+            } catch (_) {}
+          },
+          args: [message.selector],
+        }).catch(() => {});
+      }
+      sendResponse({ success: true });
+      return false;
+    }
+
     case 'GET_PAGE_INFO':
       if (sender.tab) {
         sendResponse({ tabId: sender.tab.id, url: sender.tab.url, title: sender.tab.title });

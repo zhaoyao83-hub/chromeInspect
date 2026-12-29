@@ -529,6 +529,75 @@ dd {
 .json-toggle:hover { text-decoration: underline; }
 .json-children { display: block; }
 
+/* Source 溯源面板 */
+.source-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.source-badge.user { background: #185abd44; color: #4fc3f7; }
+.source-badge.auto { background: #388a3444; color: #89d185; }
+.source-card {
+  padding: 10px 12px;
+  background: #252526;
+  border: 1px solid #3e3e42;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+.source-card h3 {
+  font-size: 12px;
+  color: #cccccc;
+  margin-bottom: 6px;
+}
+.source-element {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid #2f2f32;
+}
+.source-element:first-of-type { border-top: none; }
+.source-element-info { flex: 1; min-width: 0; }
+.source-selector {
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #9cdcfe;
+  word-break: break-all;
+}
+.source-text {
+  font-size: 11px;
+  color: #ce9178;
+  word-break: break-all;
+  margin-top: 2px;
+}
+.source-meta { font-size: 10px; color: #808080; margin-top: 2px; }
+.source-stack {
+  background: #2d2d2d;
+  color: #a9a9a9;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.source-hint { color: #808080; font-size: 11px; font-style: italic; }
+
+/* 过滤关键字命中高亮 */
+mark.keyword-hit {
+  background: #ffcc00;
+  color: #1e1e1e;
+  border-radius: 2px;
+  padding: 0 1px;
+  font-weight: 600;
+}
+
 /* Timing */
 .timing-bar-container {
   height: 24px;

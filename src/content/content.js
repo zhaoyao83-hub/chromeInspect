@@ -5,6 +5,13 @@
 (function () {
   'use strict';
 
+  // 监听 Source 溯源更新（非用户触发请求的响应渲染影响区域）
+  window.addEventListener('__chrome_inspect_source__', function (e) {
+    try {
+      chrome.runtime.sendMessage({ type: 'SOURCE_UPDATE', source: JSON.parse(e.detail) });
+    } catch (_) {}
+  });
+
   // 监听 interceptor 发出的实时请求事件
   // detail 是 JSON 字符串（MAIN world 已序列化），parse 后得到 ISOLATED world 的纯对象
   window.addEventListener('__chrome_inspect_request__', function (e) {
@@ -136,6 +143,7 @@
       parsedResponse: req.parsedResponse || null,
       mapped: !!req.mapped,
       replaced: !!req.replaced,
+      source: req.source || null,
       timestamp: new Date().toISOString(),
     };
   }
